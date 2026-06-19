@@ -8,13 +8,13 @@ environment:
   sdk: ^3.6.1
 
 dependencies:
-  cloud_firestore: ^5.6.4
+  cloud_firestore: ^6.6.0
   cupertino_icons: ^1.0.8
   dio: ^5.8.0+1
-  firebase_auth: ^5.5.0
-  firebase_core: ^3.12.0
-  firebase_messaging: ^15.2.3
-  firebase_storage: ^12.4.3
+  firebase_auth: ^6.5.3
+  firebase_core: ^4.11.0
+  firebase_messaging: ^16.4.0
+  firebase_storage: ^13.4.3
   flutter:
     sdk: flutter
   flutter_local_notifications: ^18.0.1
