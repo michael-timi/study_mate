@@ -1,0 +1,107 @@
+name: CD
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+concurrency:
+  group: cd-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-release:
+    name: Build Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Set up Firebase config
+        env:
+          FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$FIREBASE_OPTIONS_DART" ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$FIREBASE_OPTIONS_DART" > lib/firebase_options.dart
+            echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          else
+            echo "Firebase secrets not configured — using example config for debug build."
+            cp lib/firebase_options.example.dart lib/firebase_options.dart
+            cp android/app/google-services.json.example android/app/google-services.json
+          fi
+
+      - name: Build release APK
+        run: |
+          if [ -n "${{ secrets.FIREBASE_OPTIONS_DART }}" ]; then
+            flutter build apk --release
+          else
+            flutter build apk --debug
+          fi
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: study-mate-${{ github.ref_name }}-${{ github.sha }}
+          path: build/app/outputs/flutter-apk/*.apk
+          retention-days: 30
+
+  build-ios:
+    name: Build iOS (no codesign)
+    runs-on: macos-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Set up Firebase config
+        env:
+          FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          if [ -n "$FIREBASE_OPTIONS_DART" ] && [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            echo "$FIREBASE_OPTIONS_DART" > lib/firebase_options.dart
+            echo "$GOOGLE_SERVICE_INFO_PLIST" > ios/Runner/GoogleService-Info.plist
+          else
+            cp lib/firebase_options.example.dart lib/firebase_options.dart
+            cp ios/Runner/GoogleService-Info.plist.example ios/Runner/GoogleService-Info.plist
+          fi
+
+      - name: Build iOS
+        run: flutter build ios --release --no-codesign
+
+      - name: Upload iOS build
+        uses: actions/upload-artifact@v4
+        with:
+          name: study-mate-ios-${{ github.ref_name }}-${{ github.sha }}
+          path: build/ios/iphoneos/
+          retention-days: 30
