@@ -21,7 +21,7 @@ dependencies:
   flutter_svg: ^2.0.17
   gap: ^3.0.1
   get: ^4.7.2
-  google_fonts: ^6.2.1
+  google_fonts: ^8.1.0
   google_sign_in: ^6.2.2
   intl: ^0.20.2
 
